@@ -14,6 +14,7 @@ import { useDrive, useFlight, useNow, useSharedMilestone } from "@/lib/hooks";
 import { type LeaveInfo, currentMilestone, driverInstruction, flightBadge } from "@/lib/instructions";
 import { leaveAt, leavePhase } from "@/lib/leaveTime";
 import { MILESTONE_LABELS, type Trip, formatClock, pickupTime, tripToQuery, walkOutMinutes } from "@/lib/trip";
+import { DriverAlerts } from "./DriverAlerts";
 import { FlightMessage } from "./FlightMessage";
 import { LeaveCard } from "./LeaveCard";
 import styles from "./trip.module.css";
@@ -117,7 +118,7 @@ function locationErrorMessage(error: GeolocationPositionError): string {
 /** The instruction banner, leave time, countdown, flight card and journey, once the flight has loaded. */
 function FlightPanels({ trip, flight, source }: { trip: Trip; flight: Flight; source: "live" | "mock" }) {
   const now = useNow();
-  const [tapped] = useSharedMilestone(trip.flight);
+  const { milestone: tapped } = useSharedMilestone(trip);
 
   // Where the driver starts from. Kept in memory only, never in the URL (that is the passenger's link).
   const [start, setStart] = useState<{ lat: number; lon: number } | null>(null);
@@ -169,6 +170,16 @@ function FlightPanels({ trip, flight, source }: { trip: Trip; flight: Flight; so
   return (
     <>
       <Banner tone={instruction.tone}>{instruction.text}</Banner>
+
+      <DriverAlerts
+        snapshot={{
+          flight: flight.number,
+          status: flight.status,
+          delayMinutes: flight.arrival.delayMinutes ?? 0,
+          leavePhase: leave?.phase ?? null,
+          leaveAt: leave?.at ?? null,
+        }}
+      />
 
       <LeaveCard
         drive={drive}

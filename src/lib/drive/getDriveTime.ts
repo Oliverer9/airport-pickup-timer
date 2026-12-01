@@ -1,5 +1,6 @@
 import "server-only";
 import { createCache } from "@/lib/cache";
+import { shouldUseMock } from "@/lib/mockMode";
 import { type LatLon, distanceKm, roundedKey } from "@/lib/places";
 import { fetchDriveTimeFromMapbox } from "./mapbox";
 import type { DriveTime } from "./types";
@@ -13,7 +14,7 @@ import type { DriveTime } from "./types";
 const driveCache = createCache<DriveTime>({ ttlMs: 5 * 60 * 1000 });
 
 export function usingMockDrive() {
-  return !process.env.MAPBOX_TOKEN || process.env.MAPBOX_MOCK === "1";
+  return shouldUseMock(process.env.MAPBOX_TOKEN, process.env.MAPBOX_MOCK);
 }
 
 /**

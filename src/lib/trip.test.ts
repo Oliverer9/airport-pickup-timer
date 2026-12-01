@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   formatClock,
   formatCountdown,
+  isTripId,
+  newTripId,
   pickupTime,
   tripFromParams,
   tripToQuery,
@@ -12,10 +14,11 @@ describe("tripFromParams / tripToQuery", () => {
   it("round-trips a full trip through the URL", () => {
     const trip = tripFromParams(
       new URLSearchParams(
-        "flight=fi 615&type=international&luggage=checked&driver=Alex Morgan&car=Toyota Prius&colour=Silver&plate=ab 123&door=4",
+        "id=k3x9q2pa7m&flight=fi 615&type=international&luggage=checked&driver=Alex Morgan&car=Toyota Prius&colour=Silver&plate=ab 123&door=4",
       ),
     );
     expect(trip).toEqual({
+      id: "k3x9q2pa7m",
       flight: "FI615",
       passengerType: "international",
       luggage: "checked",
@@ -34,8 +37,17 @@ describe("tripFromParams / tripToQuery", () => {
   });
 
   it("falls back to safe defaults for unknown values", () => {
-    const trip = tripFromParams(new URLSearchParams("flight=FI615&type=alien&door=9"));
-    expect(trip).toMatchObject({ passengerType: "international", luggage: "checked", door: "" });
+    const trip = tripFromParams(new URLSearchParams("flight=FI615&type=alien&door=9&id=../../etc"));
+    expect(trip).toMatchObject({ id: "", passengerType: "international", luggage: "checked", door: "" });
+  });
+});
+
+describe("newTripId", () => {
+  it("makes random 10-character ids that pass isTripId", () => {
+    const a = newTripId();
+    const b = newTripId();
+    expect(isTripId(a)).toBe(true);
+    expect(a).not.toBe(b);
   });
 });
 

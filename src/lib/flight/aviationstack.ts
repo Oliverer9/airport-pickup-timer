@@ -106,22 +106,42 @@ export function pickFlight(
   const mapped = flights
     .map((raw) => toFlight(raw, number))
     .filter((flight): flight is Flight => flight !== null);
+  return closestKefFlight(mapped, now);
+}
 
-  const toKef = mapped.filter((flight) => flight.arrival.iata === "KEF");
-  const candidates = toKef.length > 0 ? toKef : mapped;
+/** Of several flights, the one landing at KEF closest to now (or any, if none land at KEF). */
+export function closestKefFlight(flights: Flight[], now = Date.now()): Flight | null {
+  const toKef = flights.filter((flight) => flight.arrival.iata === "KEF");
+  const candidates = toKef.length > 0 ? toKef : flights;
 
   const distance = (flight: Flight) =>
     Math.abs(new Date(flight.arrival.scheduled).getTime() - now);
-  return candidates.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+  return [...candidates].sort((a, b) => distance(a) - distance(b))[0] ?? null;
 }
 
-// --- The request -------------------------------------------------------------
+// --- The requests ------------------------------------------------------------
 
 const RATE_LIMIT_CODES = ["usage_limit_reached", "rate_limit_reached"];
 
-export async function fetchFlightFromAviationstack(
-  number: string,
-): Promise<Flight | null> {
+/** One flight number: used when the flight isn't in the KEF arrivals list. */
+export async function fetchFlightFromAviationstack(number: string): Promise<Flight | null> {
+  const flights = await requestFlights({ flight_iata: number });
+  return pickFlight(flights, number);
+}
+
+/**
+ * Every flight arriving at KEF around now, in ONE call (up to 100, the most
+ * one request returns). Looking flight numbers up in this list means 30
+ * people trying 30 different flights cost one API call, not 30.
+ */
+export async function fetchKefArrivals(): Promise<Flight[]> {
+  const flights = await requestFlights({ arr_iata: "KEF", limit: "100" });
+  return flights
+    .map((raw) => (raw.flight.iata ? toFlight(raw, raw.flight.iata) : null))
+    .filter((flight): flight is Flight => flight !== null);
+}
+
+async function requestFlights(params: Record<string, string>): Promise<AviationstackFlight[]> {
   const key = process.env.FLIGHT_API_KEY;
   if (!key) {
     throw new FlightApiError("upstream_error", "FLIGHT_API_KEY is not set.");
@@ -132,7 +152,7 @@ export async function fetchFlightFromAviationstack(
   const base = process.env.FLIGHT_API_BASE_URL ?? "http://api.aviationstack.com/v1";
   const url = new URL(`${base}/flights`);
   url.searchParams.set("access_key", key);
-  url.searchParams.set("flight_iata", number);
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
 
   let response: Response;
   try {
@@ -170,5 +190,5 @@ export async function fetchFlightFromAviationstack(
     throw new FlightApiError("upstream_error", "The flight API returned an error.");
   }
 
-  return pickFlight(parsed.data.data, number);
+  return parsed.data.data;
 }

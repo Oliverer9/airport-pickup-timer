@@ -23,7 +23,7 @@ const STEPS: { milestone: Milestone; title: string; hint: string }[] = [
 export function PassengerView({ trip }: { trip: Trip }) {
   const { state, retry } = useFlight(trip.flight);
   const now = useNow();
-  const [tapped, setTapped] = useSharedMilestone(trip.flight);
+  const { milestone: tapped, update: setTapped, shareError } = useSharedMilestone(trip);
   const query = tripToQuery(trip);
 
   const milestone = state.kind === "ok" ? currentMilestone(state.flight, tapped) : tapped;
@@ -91,8 +91,13 @@ export function PassengerView({ trip }: { trip: Trip }) {
           })}
         </ul>
         <p role="status" className={styles.caption}>
-          {tapped ? `Status updated: ${MILESTONE_LABELS[tapped]}.` : ""}
+          {tapped ? `Status updated: ${MILESTONE_LABELS[tapped]}.${trip.id ? " Your driver can see it." : ""}` : ""}
         </p>
+        {shareError ? (
+          <p role="alert" className={styles.error}>
+            {shareError}
+          </p>
+        ) : null}
       </section>
 
       <Button variant="ghost" href={`/trip?${query}`} icon="↗">

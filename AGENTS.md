@@ -50,15 +50,23 @@ report/index.html   the AI report
 ## Commands
 
 ```
-npm run dev        start the dev server
-npm run check      typecheck, ESLint, Stylelint and build (the same as CI)
+npm run dev        start the dev server (mock data allowed here)
+npm run check      typecheck, ESLint, Stylelint, unit tests and build (the same as CI)
+npm run test:e2e   keyboard-only flow + axe scan in a phone-sized browser (also in CI)
+                   On Windows without Playwright's browser: set PW_CHANNEL=msedge first
 ```
 
 ## Flight data
 
-- Get a flight only through `getFlight()` in `src/lib/flight/getFlight.ts`. It picks mock or live data and puts the cache in front of every live call.
+- Get a flight only through `getFlight()` in `src/lib/flight/getFlight.ts`. It looks the flight up in the list of all KEF arrivals (one API call, cached 15 min) and only calls AviationStack for that one flight if it isn't in the list.
 - The browser calls `GET /api/flight/[number]`, never AviationStack directly.
 - Use the mock flights (FI615, FI205, FI451, SK595, FI999) for development and tests. Set `FLIGHT_API_MOCK=1` to save calls while you work.
+
+## Live data only on the public site
+
+- Mock data is allowed only when `NODE_ENV` isn't `production` (`npm run dev` and tests). Decide this with `shouldUseMock()` in `src/lib/mockMode.ts`, never with your own check.
+- In production a missing key must show an error state, never mock data. The brief asks for live data.
+- Caches that save API calls use `createCache({ shared: "name" })`, so every server instance on Vercel shares them through Redis (`src/lib/redis.ts`). Without Redis settings they fall back to memory.
 - New flight logic gets a Vitest test next to it (`*.test.ts`). Run `npm test`.
 
 ## Drive time and weather
@@ -69,8 +77,22 @@ npm run check      typecheck, ESLint, Stylelint and build (the same as CI)
 - The weather buffer rules live in `src/lib/weather/delay.ts`. Change the percentages there, and update the tests.
 - If the weather API fails, the drive time is still returned, with `warnings: ["weather_unavailable"]`. The UI should say so instead of hiding it.
 
+## Trips and passenger status
+
+- A trip lives in the URL. Its random `id` (10 letters/digits, made by `newTripId()`) links the driver's and passenger's views. Never put names, plates or locations on the server.
+- The passenger's taps go to `PUT /api/trips/[id]/status`; the driver's page polls `GET` every 15 s. Use `useSharedMilestone(trip)`, never fetch it yourself.
+- Statuses live in Redis on Vercel (memory locally) and expire after 24 hours.
+- `e2e/sharing.spec.ts` proves it works across two "phones" (separate browser contexts). Keep it passing.
+
+## Alerts
+
+- The rules for when to alert (delay, cancelled, time to leave) are in `src/lib/alerts.ts`, with tests. Notifications are sent from `src/lib/notify.ts` through `public/sw.js`.
+- The page must stay open for alerts; we don't have server push. Say so, don't hide it.
+
 ## What the agent got wrong (keep adding to this)
 
 When the agent makes a mistake that a rule would have prevented, add the rule above and write it down here with the date.
 
-- _Nothing yet._
+- 2026-12-01: The agent made every API fall back to mock data whenever a key was missing, and even suggested `FLIGHT_API_MOCK=1` on Vercel. On the public site that would show made-up flights. Rule added: "Live data only on the public site".
+- 2026-12-01: The agent cached flights in server memory only. On Vercel each instance has its own memory, so the free API plan would run out. Rule added: shared caches go through Redis.
+- 2026-12-01: The agent's text field kept the browser's built-in input width, so the Setup page scrolled sideways on phones. Caught by checking every page at 360px and 320px.

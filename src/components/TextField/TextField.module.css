@@ -66,8 +66,12 @@
   color: var(--color-text-muted);
 }
 
+/* Figma: "Coral on card is 4.34:1; use primary text with a coral marker."
+   Coral text would fail AA contrast, so the text is white and the coral is a bar. */
 .error {
-  color: var(--color-danger);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-danger);
+  color: var(--color-text);
   font-size: var(--text-sm);
 }
 

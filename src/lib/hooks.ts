@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { DriveResponse } from "@/lib/drive/types";
 import type { Flight, FlightErrorCode, FlightResponse } from "@/lib/flight/types";
-import { MILESTONES, type Milestone } from "@/lib/trip";
+import { type Milestone, type TripStatusResponse, isMilestone } from "@/lib/trip";
 
 /** The current time, updated every second. null until the page has loaded in the browser. */
 export function useNow(): number | null {
@@ -108,22 +108,63 @@ export function useDrive(from: { lat: number; lon: number } | null) {
   return state;
 }
 
-/**
- * The milestone the passenger has tapped, shared between browser tabs with
- * localStorage. This makes the demo work with the driver and passenger
- * views open side by side on one computer.
- *
- * TODO: replace with a real backend (the CMS database) so it works across phones.
- */
-export function useSharedMilestone(flight: string) {
-  const key = `apt-milestone-${flight}`;
-  const [milestone, setMilestone] = useState<Milestone | null>(null);
+/** How often the driver's page asks for the passenger's latest status. */
+const STATUS_POLL_MS = 15 * 1000;
 
+/**
+ * The milestone the passenger has tapped, shared between the passenger's
+ * and the driver's phones through our server (/api/trips/[id]/status).
+ *
+ * - The passenger calls `update()` when they tap: it saves straight away on
+ *   screen and sends it to the server. If that fails, it goes back and
+ *   `shareError` says so.
+ * - The driver's page asks the server every 15 seconds, and again as soon
+ *   as the page is shown (for example when they unlock their phone).
+ *
+ * Old links without a trip id fall back to localStorage, which only works
+ * between tabs in one browser.
+ */
+export function useSharedMilestone(trip: { id: string; flight: string }) {
+  const [milestone, setMilestone] = useState<Milestone | null>(null);
+  const [shareError, setShareError] = useState("");
+  const { id, flight } = trip;
+
+  // --- With a trip id: the server ---------------------------------------
   useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const response = await fetch(`/api/trips/${id}/status`, { cache: "no-store" });
+        const body = (await response.json()) as TripStatusResponse;
+        if (!cancelled && body.ok) setMilestone(body.status?.milestone ?? null);
+      } catch {
+        // Offline for a moment: keep showing the last status and try again on the next tick.
+      }
+    }
+
+    load();
+    const timer = setInterval(load, STATUS_POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [id]);
+
+  // --- Without a trip id: localStorage (old links) ------------------------
+  const storageKey = `apt-milestone-${flight}`;
+  useEffect(() => {
+    if (id) return;
     const read = () => {
       try {
-        const value = localStorage.getItem(key);
-        setMilestone((MILESTONES as readonly string[]).includes(value ?? "") ? (value as Milestone) : null);
+        const value = localStorage.getItem(storageKey);
+        setMilestone(isMilestone(value) ? value : null);
       } catch {
         // Storage can be blocked (private mode). The page still works without it.
       }
@@ -131,23 +172,42 @@ export function useSharedMilestone(flight: string) {
     read();
     // The "storage" event fires when another tab changes the value.
     const onStorage = (event: StorageEvent) => {
-      if (event.key === key) read();
+      if (event.key === storageKey) read();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [key]);
+  }, [id, storageKey]);
 
   const update = useCallback(
-    (next: Milestone) => {
+    async (next: Milestone) => {
+      const before = milestone;
       setMilestone(next);
+      setShareError("");
+
+      if (!id) {
+        try {
+          localStorage.setItem(storageKey, next);
+        } catch {
+          // See above.
+        }
+        return;
+      }
+
       try {
-        localStorage.setItem(key, next);
+        const response = await fetch(`/api/trips/${id}/status`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ milestone: next }),
+        });
+        const body = (await response.json()) as TripStatusResponse;
+        if (!body.ok) throw new Error(body.message);
       } catch {
-        // See above.
+        setMilestone(before);
+        setShareError("Couldn't send your status to your driver. Check your connection and tap again.");
       }
     },
-    [key],
+    [id, milestone, storageKey],
   );
 
-  return [milestone, update] as const;
+  return { milestone, update, shareError };
 }

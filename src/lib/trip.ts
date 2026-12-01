@@ -1,7 +1,10 @@
 /**
  * A trip is everything the driver enters on the setup screen. It lives in
- * the URL (?flight=FI615&type=international…), so the passenger link is
- * just the same query string on /trip/passenger. No database needed yet.
+ * the URL (?id=k3x9q2pa&flight=FI615&type=international…), so the passenger
+ * link is just the same query string on /trip/passenger.
+ *
+ * The only thing stored on the server is the passenger's status, under the
+ * trip's random `id` (see /api/trips/[id]/status).
  *
  * This file runs in the browser too, so it must not import server code.
  */
@@ -11,7 +14,23 @@ import { normalizeFlightNumber } from "@/lib/flight/flightNumber";
 export type PassengerType = "international" | "domestic";
 export type Luggage = "carry-on" | "checked";
 
+/** 10 lowercase letters and digits. Random, so nobody can guess another trip's id. */
+const TRIP_ID = /^[a-z0-9]{10}$/;
+
+export function isTripId(value: string): boolean {
+  return TRIP_ID.test(value);
+}
+
+/** A new random trip id, for example "k3x9q2pa7m". */
+export function newTripId(): string {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+}
+
 export type Trip = {
+  /** Random id that links the driver and passenger views. "" for old links without one. */
+  id: string;
   flight: string;
   passengerType: PassengerType;
   luggage: Luggage;
@@ -37,6 +56,18 @@ export const MILESTONE_LABELS: Record<Milestone, string> = {
   curb: "At curb",
 };
 
+export function isMilestone(value: unknown): value is Milestone {
+  return typeof value === "string" && (MILESTONES as readonly string[]).includes(value);
+}
+
+/** The passenger's latest tap, as stored on the server. */
+export type TripStatus = { milestone: Milestone; updatedAt: string };
+
+/** What GET and PUT /api/trips/[id]/status return. */
+export type TripStatusResponse =
+  | { ok: true; status: TripStatus | null }
+  | { ok: false; error: "invalid_trip" | "invalid_milestone" | "unavailable"; message: string };
+
 type Params = { get(name: string): string | null };
 
 /** What a Next.js page receives as `searchParams`. */
@@ -57,7 +88,9 @@ export function tripFromParams(params: Params): Trip | null {
   if (!flight) return null;
 
   const door = params.get("door") ?? "";
+  const id = params.get("id") ?? "";
   return {
+    id: isTripId(id) ? id : "",
     flight,
     passengerType: params.get("type") === "domestic" ? "domestic" : "international",
     luggage: params.get("luggage") === "carry-on" ? "carry-on" : "checked",
@@ -71,11 +104,11 @@ export function tripFromParams(params: Params): Trip | null {
 
 /** The query string for a trip, without the leading "?". */
 export function tripToQuery(trip: Trip): string {
-  const params = new URLSearchParams({
-    flight: trip.flight,
-    type: trip.passengerType,
-    luggage: trip.luggage,
-  });
+  const params = new URLSearchParams();
+  if (trip.id) params.set("id", trip.id);
+  params.set("flight", trip.flight);
+  params.set("type", trip.passengerType);
+  params.set("luggage", trip.luggage);
   for (const [key, value] of [
     ["driver", trip.driver],
     ["car", trip.car],

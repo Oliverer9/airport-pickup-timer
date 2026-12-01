@@ -20,5 +20,23 @@ jobs:
       - run: npm run lint:css
       - run: npm run test
       - run: npm run build
-      # TODO (card "Keyboard test and axe scan in CI", due Tue 24 Nov):
-      # add Playwright with @axe-core/playwright and run it here.
+
+  # Keyboard-only test of the main flow and an axe scan of every page.
+  # Uses mock data on the dev server, so it needs no API keys.
+  accessibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7

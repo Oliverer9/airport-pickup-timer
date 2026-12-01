@@ -67,8 +67,19 @@
   color: var(--color-text);
 }
 
+/* Same rule as TextField: coral text on a card fails contrast, so use a coral bar. */
 .error {
-  color: var(--color-danger);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-danger);
+  color: var(--color-text);
+}
+
+.alertsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 /* Leave home card */

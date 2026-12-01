@@ -1,5 +1,6 @@
 import "server-only";
 import { createCache } from "@/lib/cache";
+import { shouldUseMock } from "@/lib/mockMode";
 import { type LatLon, roundedKey } from "@/lib/places";
 import { fetchWeatherFromOpenWeather } from "./openweather";
 import type { Weather } from "./types";
@@ -13,7 +14,7 @@ import type { Weather } from "./types";
 const weatherCache = createCache<Weather>({ ttlMs: 15 * 60 * 1000 });
 
 export function usingMockWeather() {
-  return !process.env.OPENWEATHER_API_KEY || process.env.WEATHER_MOCK === "1";
+  return shouldUseMock(process.env.OPENWEATHER_API_KEY, process.env.WEATHER_MOCK);
 }
 
 /**

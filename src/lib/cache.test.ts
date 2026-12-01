@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCache } from "./cache";
 
 function fakeClock(start = 1_000_000) {
@@ -72,5 +72,47 @@ describe("createCache", () => {
     const reload = vi.fn().mockResolvedValue("a2");
     expect(await cache.getOrLoad("a", reload)).toMatchObject({ hit: false });
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createCache with Redis (shared)", () => {
+  /** A pretend Upstash: answers SET and GET from a Map, like the real REST API. */
+  function fakeUpstash() {
+    const data = new Map<string, string>();
+    return vi.fn(async (_url: string, init: RequestInit) => {
+      const [command, key, value] = JSON.parse(String(init.body)) as string[];
+      if (command === "SET") data.set(key, value);
+      return new Response(JSON.stringify({ result: command === "GET" ? (data.get(key) ?? null) : "OK" }));
+    });
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("lets two server instances share one load", async () => {
+    vi.stubEnv("KV_REST_API_URL", "https://fake.upstash.io");
+    vi.stubEnv("KV_REST_API_TOKEN", "test-token");
+    vi.stubGlobal("fetch", fakeUpstash());
+
+    // Two caches with the same name = two Vercel instances of our server.
+    const serverA = createCache<string>({ ttlMs: 60_000, shared: "flight" });
+    const serverB = createCache<string>({ ttlMs: 60_000, shared: "flight" });
+    const load = vi.fn().mockResolvedValue("FI615 data");
+
+    expect(await serverA.getOrLoad("FI615", load)).toMatchObject({ hit: false });
+    await new Promise((resolve) => setTimeout(resolve, 0)); // let the save to Redis finish
+    expect(await serverB.getOrLoad("FI615", load)).toMatchObject({ value: "FI615 data", hit: true });
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("still works when Redis is down", async () => {
+    vi.stubEnv("KV_REST_API_URL", "https://fake.upstash.io");
+    vi.stubEnv("KV_REST_API_TOKEN", "test-token");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
+
+    const cache = createCache<string>({ ttlMs: 60_000, shared: "flight" });
+    expect(await cache.getOrLoad("FI615", async () => "A")).toMatchObject({ value: "A", hit: false });
   });
 });

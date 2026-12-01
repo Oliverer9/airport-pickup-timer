@@ -7,7 +7,7 @@ import { Card } from "@/components/Card";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { TextField } from "@/components/TextField";
 import { normalizeFlightNumber } from "@/lib/flight/flightNumber";
-import { type Luggage, type PassengerType, type Trip, tripToQuery } from "@/lib/trip";
+import { type Luggage, type PassengerType, type Trip, newTripId, tripToQuery } from "@/lib/trip";
 import styles from "./page.module.css";
 
 /** Figma "Setup": the driver enters the flight and their car, then starts the timer. */
@@ -40,6 +40,8 @@ export function SetupForm({ initial }: { initial: Trip | null }) {
     }
     setFlightError(undefined);
     const trip: Trip = {
+      // Keep the id when editing an existing trip, so the passenger's link keeps working.
+      id: initial?.id || newTripId(),
       flight: number,
       passengerType,
       luggage,
