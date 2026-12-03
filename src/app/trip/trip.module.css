@@ -51,6 +51,10 @@
   display: none;
 }
 
+.shareMessage {
+  overflow-wrap: anywhere; /* the link can be long */
+}
+
 .muted {
   color: var(--color-text-muted);
 }
