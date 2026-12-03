@@ -30,9 +30,10 @@ function ownKey(tripId: string): string {
 }
 
 /** Follows this phone's GPS while `active`. Nothing is sent anywhere from here. */
-export function useGps(active: boolean): { car: CarPosition | null; error: string } {
+export function useGps(active: boolean): { car: CarPosition | null; error: string; retry: () => void } {
   const [car, setCar] = useState<CarPosition | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!active) {
@@ -56,7 +57,7 @@ export function useGps(active: boolean): { car: CarPosition | null; error: strin
         setCar(null); // never show or send an old place as if it were live
         setError(
           problem.code === problem.PERMISSION_DENIED
-            ? "Location is blocked for this site. Allow it in your browser settings and try again."
+            ? "Your phone didn't let us use your location. Check that Location Services is on, and that your browser and this site may use it. Then tap Try again. If that doesn't help, reload the page."
             : "We lost your location. We'll keep trying.",
         );
       },
@@ -84,9 +85,14 @@ export function useGps(active: boolean): { car: CarPosition | null; error: strin
       document.removeEventListener("visibilitychange", keepAwake);
       lock?.release().catch(() => {});
     };
-  }, [active]);
+  }, [active, attempt]);
 
-  return { car, error };
+  const retry = useCallback(() => {
+    setError("");
+    setAttempt((before) => before + 1); // starts the GPS again
+  }, []);
+
+  return { car, error, retry };
 }
 
 /** Sends the car's position every 5 seconds while `sharing`, and deletes it when that stops. */

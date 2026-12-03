@@ -52,6 +52,11 @@ export function DriverMapCard({ tripId, simulated }: { tripId: string; simulated
               {message}
             </p>
           ))}
+          {gpsError && !car ? (
+            <Button variant="secondary" onClick={gps.retry}>
+              Try again
+            </Button>
+          ) : null}
           {directions?.source === "mock" ? <p className={styles.caption}>Development: a made-up road.</p> : null}
           {directions && directions.steps.length > 0 ? (
             <details>
@@ -64,7 +69,7 @@ export function DriverMapCard({ tripId, simulated }: { tripId: string; simulated
             </details>
           ) : null}
           {simulated.active ? <p className={styles.caption}>Simulated drive: nothing is shared.</p> : null}
-          {tripId && !simulated.active ? (
+          {tripId && !simulated.active && (car || sharing) ? (
             <>
               <Button aria-pressed={sharing} variant={sharing ? "secondary" : "primary"} onClick={() => setSharing(!sharing)}>
                 Share live location
