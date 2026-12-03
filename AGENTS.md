@@ -14,7 +14,7 @@ Drivers and family members pick people up at Keflavík (KEF). The app tells them
 
 - Next.js (App Router) and React, in TypeScript with `strict` on. No `any` without a comment explaining why.
 - Plain CSS with CSS modules. Design tokens live in `src/styles/tokens.css`.
-- External APIs are called **only from the server**, in `src/app/api/**/route.ts`, never from the browser.
+- External APIs are called **only from the server**, in `src/app/api/**/route.ts`, never from the browser. One exception: the map pictures (OpenFreeMap, no key) in `LiveMap`.
 
 ## Folders
 
@@ -82,11 +82,19 @@ npm run test:e2e   keyboard-only flow + axe scan in a phone-sized browser (also 
 
 ## Trips and passenger status
 
-- A trip lives in the URL. Its random `id` (10 letters/digits, made by `newTripId()`) links the driver's and passenger's views. Never put names, plates or locations on the server.
+- A trip lives in the URL. Its random `id` (10 letters/digits, made by `newTripId()`) links the driver's and passenger's views. Never put names or plates on the server. Locations: see "Live location".
 - The passenger's taps go to `PUT /api/trips/[id]/status`; the driver's page polls `GET` every 15 s. Use `useSharedMilestone(trip)`, never fetch it yourself.
-- The driver's step ("I'm on my way", "I'm at the airport") goes through the same route and has its own key. Never store where the driver is.
+- The driver's step ("I'm on my way", "I'm at the airport") goes through the same route and has its own key.
 - Statuses live in Redis on Vercel (memory locally) and expire after 24 hours.
 - `e2e/sharing.spec.ts` proves it works across two "phones" (separate browser contexts). Keep it passing.
+
+## Live location
+
+- Off until the driver turns it on, and they can stop at any time. Sharing only works while they are "on the way".
+- The server keeps only the newest position, for at most 2 minutes: no history. The code is in `src/lib/liveLocation/`.
+- Only the first phone that shares a trip may send positions. Its secret key stays on that phone, never in a link.
+- Anyone with the passenger link can see a shared position. Say so next to the button.
+- The map must also be explained as text. The car is drawn in `src/components/LiveMap/car3d.ts`.
 
 ## CMS (pickup points)
 

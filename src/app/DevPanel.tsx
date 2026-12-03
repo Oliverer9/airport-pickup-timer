@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCreative, type ApiSimulation } from "@/lib/creativeMode";
-import type { FlightStatus } from "@/lib/flight/types";
-import type { Milestone } from "@/lib/trip";
+import { creativeFlight, useCreative, type ApiSimulation } from "@/lib/creativeMode";
+import { REYKJAVIK, driveProgress } from "@/lib/liveLocation/simulate";
+import { useNow } from "@/lib/hooks";
+import type { DriveResponse } from "@/lib/drive/types";
+import { type FlightStatus, bestArrivalTime } from "@/lib/flight/types";
+import { type Milestone, formatClock, pickupTime, tripFromParams } from "@/lib/trip";
 import styles from "./DevPanel.module.css";
 
 const STATUSES: FlightStatus[] = ["scheduled", "active", "landed", "cancelled", "incident", "diverted", "unknown"];
@@ -39,6 +42,49 @@ export function DevPanel() {
 
   // A made-up drive, so the demo works without a location.
   const driveMinutes = settings.driveMinutes ?? 45;
+
+  const now = useNow(); // redraws every second
+  const paused = settings.frozenNow !== null;
+  const [starting, setStarting] = useState(false);
+  const simulation = simulationNow();
+
+  /** The simulated drive for the trip on this page, worked out the same way as on the page. */
+  function simulationNow() {
+    const minutes = settings.simulatedDriveMinutes;
+    const trip = visible && now !== null ? tripFromParams(new URLSearchParams(window.location.search)) : null;
+    if (minutes === null || now === null || !trip) return null;
+    const pickup = pickupTime(bestArrivalTime(creativeFlight(trip.flight, null, settings)), trip);
+    return { ...driveProgress(pickup, minutes, now), minutesToPickup: (pickup.getTime() - now) / 60_000 };
+  }
+
+  /** Uses the real drive time from Reykjavík, or 45 minutes if it can't be found. */
+  async function startDrive() {
+    setStarting(true);
+    let minutes = 45;
+    try {
+      const response = await fetch(`/api/drive?lat=${REYKJAVIK.lat}&lon=${REYKJAVIK.lon}`);
+      const body = (await response.json()) as DriveResponse;
+      if (body.ok) minutes = body.adjustedDurationMinutes;
+    } catch {
+      // Offline: use 45.
+    }
+    setStarting(false);
+    edit({
+      mode: "fictional",
+      milestone: "in-air",
+      status: "active",
+      driverStep: null,
+      driveMinutes: minutes,
+      simulatedDriveMinutes: minutes,
+    });
+  }
+
+  function driveText() {
+    if (!simulation || now === null) return "";
+    if (simulation.step === "home") return `Waiting in Reykjavík. Leaves at ${formatClock(new Date(simulation.leavesAt))}`;
+    if (simulation.step === "on-the-way") return `Driving. At KEF at ${formatClock(new Date(simulation.arrivesAt))}`;
+    return "At KEF";
+  }
 
   function hide() {
     setVisible(false);
@@ -109,6 +155,51 @@ export function DevPanel() {
               </button>
             ))}
           </div>
+          <div className={styles.top}>
+            <h3>Simulated drive</h3>
+          </div>
+          {settings.simulatedDriveMinutes !== null ? (
+            <>
+              <p className={styles.help}>
+                {driveText()} · The drive takes {settings.simulatedDriveMinutes} min
+              </p>
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  disabled={!simulation}
+                  onClick={() => simulation && now !== null && jumpMinutes((simulation.leavesAt - now) / 60_000 - 0.1)}
+                >
+                  Go to leave time
+                </button>
+                <button type="button" onClick={() => jumpMinutes(-5)}>+5 min left (back)</button>
+                <button type="button" onClick={() => jumpMinutes(5)}>−5 min left (forward)</button>
+                <button type="button" onClick={paused ? resumeClock : pauseClock}>{paused ? "Play" : "Pause time"}</button>
+                <button type="button" onClick={() => edit({ simulatedDriveMinutes: null, driverStep: null })}>End drive</button>
+              </div>
+              {simulation && simulation.minutesToPickup > 0 ? (
+                <div className={styles.fields}>
+                  <label>Time to pickup (minutes)
+                    <input
+                      type="range"
+                      min="0"
+                      max="180"
+                      step="0.1"
+                      value={simulation.minutesToPickup}
+                      aria-valuetext={`${Math.ceil(simulation.minutesToPickup)} minutes to pickup`}
+                      onChange={(e) => jumpMinutes(simulation.minutesToPickup - Number(e.target.value))}
+                    />
+                  </label>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className={styles.actions}>
+              <button type="button" disabled={starting} onClick={startDrive}>
+                {starting ? "Finding the drive time…" : "Simulate drive from Reykjavík"}
+              </button>
+            </div>
+          )}
+          <p className={styles.help}>The car follows the countdown. It leaves at the leave time, and has 5 minutes to park.</p>
           <div className={styles.top}><h3>Time machine</h3><span className="micro">{settings.frozenNow === null ? "Running" : "Paused"}</span></div>
           <div className={styles.actions}>
             <button type="button" onClick={() => jumpMinutes(-15)}>−15 min</button>

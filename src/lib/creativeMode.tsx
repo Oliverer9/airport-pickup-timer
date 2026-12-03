@@ -22,6 +22,8 @@ export type CreativeSettings = {
   driveMinutes: number | null;
   milestone: Milestone | null;
   driverStep: DriverStep | null;
+  /** How long the simulated drive takes, or null when there is no simulated drive. */
+  simulatedDriveMinutes: number | null;
   offsetMs: number;
   frozenNow: number | null;
 };
@@ -42,6 +44,7 @@ export const DEFAULT_CREATIVE: CreativeSettings = {
   driveMinutes: null,
   milestone: null,
   driverStep: null,
+  simulatedDriveMinutes: null,
   offsetMs: 0,
   frozenNow: null,
 };

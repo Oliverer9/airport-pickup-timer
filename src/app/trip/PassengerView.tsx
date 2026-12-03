@@ -9,7 +9,9 @@ import { bestArrivalTime } from "@/lib/flight/types";
 import { meetingPlace, useFlight, useNow, usePickupPoints, useSharedMilestone } from "@/lib/hooks";
 import { currentMilestone } from "@/lib/instructions";
 import { type DriverStep, type Milestone, MILESTONE_LABELS, type Trip, formatClock, pickupTime, tripToQuery } from "@/lib/trip";
+import { useSimulatedDrive } from "@/lib/liveLocation/simulate";
 import { FlightMessage } from "./FlightMessage";
+import { PassengerMapCard } from "./PassengerMapCard";
 import styles from "./trip.module.css";
 
 /** The milestones the passenger can tap, in order. "In air" isn't one: the flight tells us that. */
@@ -31,13 +33,15 @@ const DRIVER_NEWS: Record<DriverStep, string> = {
 export function PassengerView({ trip }: { trip: Trip }) {
   const { state, retry } = useFlight(trip.flight);
   const now = useNow();
-  const { milestone: tapped, driverStep, update: setTapped, shareError } = useSharedMilestone(trip);
+  const { milestone: tapped, driverStep: tappedStep, update: setTapped, shareError } = useSharedMilestone(trip);
   const point = usePickupPoints()?.find(({ id }) => id === trip.point);
   const query = tripToQuery(trip);
-  const driverNews = DRIVER_NEWS[driverStep];
 
   const milestone = state.kind === "ok" ? currentMilestone(state.flight, tapped) : tapped;
   const pickup = state.kind === "ok" ? pickupTime(bestArrivalTime(state.flight), trip) : null;
+  const simulated = useSimulatedDrive(pickup); // development only
+  const driverStep = simulated.active ? simulated.step : tappedStep;
+  const driverNews = DRIVER_NEWS[driverStep];
   const secondsLeft = pickup && now !== null ? Math.max(0, (pickup.getTime() - now) / 1000) : null;
 
   return (
@@ -74,6 +78,10 @@ export function PassengerView({ trip }: { trip: Trip }) {
         door={meetingPlace(trip, point)}
         plate={trip.plate}
       />
+
+      {simulated.active || (driverStep === "on-the-way" && trip.id) ? (
+        <PassengerMapCard tripId={trip.id} now={now} simulated={simulated} />
+      ) : null}
 
       {point ? (
         <Card label="Where to meet">

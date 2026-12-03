@@ -4,7 +4,7 @@
  * React hooks used by the driver and passenger pages. Browser code only.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type CreativeSettings, creativeFlight, creativeNow, useCreative } from "@/lib/creativeMode";
 import type { DriveResponse } from "@/lib/drive/types";
 import type { Flight, FlightErrorCode, FlightProvider, FlightResponse } from "@/lib/flight/types";
@@ -198,6 +198,8 @@ export function useSharedMilestone(trip: { id: string; flight: string }) {
   const [driverStep, setDriverStep] = useState<DriverStep>("home");
   const [shareError, setShareError] = useState("");
   const { id, flight } = trip;
+  // Counts taps. An answer we asked for before a tap is old, so it must not undo the tap.
+  const taps = useRef(0);
 
   // --- With a trip id: the server ---------------------------------------
   useEffect(() => {
@@ -205,10 +207,11 @@ export function useSharedMilestone(trip: { id: string; flight: string }) {
     let cancelled = false;
 
     async function load() {
+      const tapsBefore = taps.current;
       try {
         const response = await fetch(`/api/trips/${id}/status`, { cache: "no-store" });
         const body = (await response.json()) as TripStatusResponse;
-        if (cancelled || !body.ok) return;
+        if (cancelled || !body.ok || taps.current !== tapsBefore) return;
         setMilestone(body.status?.milestone ?? null);
         setDriverStep(body.driverStep);
       } catch {
@@ -259,6 +262,7 @@ export function useSharedMilestone(trip: { id: string; flight: string }) {
       }
 
       const before = milestone;
+      taps.current += 1;
       setMilestone(next);
       setShareError("");
 
@@ -282,6 +286,8 @@ export function useSharedMilestone(trip: { id: string; flight: string }) {
       } catch {
         setMilestone(before);
         setShareError("Couldn't send your status to your driver. Check your connection and tap again.");
+      } finally {
+        taps.current += 1; // also ignore answers asked for while we were saving
       }
     },
     [id, milestone, storageKey, settings.enabled, edit],
@@ -295,6 +301,7 @@ export function useSharedMilestone(trip: { id: string; flight: string }) {
       }
 
       const before = driverStep;
+      taps.current += 1;
       setDriverStep(next);
       setShareError("");
       if (!id) return; // old links: only this page knows
@@ -310,6 +317,8 @@ export function useSharedMilestone(trip: { id: string; flight: string }) {
       } catch {
         setDriverStep(before);
         setShareError("Couldn't tell your passenger. Check your connection and tap again.");
+      } finally {
+        taps.current += 1; // also ignore answers asked for while we were saving
       }
     },
     [id, driverStep, settings.enabled, edit],

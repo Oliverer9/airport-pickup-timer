@@ -42,6 +42,7 @@ Fill in this table as components are built. Each row must match Figma exactly.
 | Modular boarding pass | Driver name, Flight, Status, Vehicle, Color, Terminal, Door, License plate | `BoardingPass driver, flight, status?, vehicle, colour, terminal, door, plate` |
 | Passenger journey | Current step | `JourneyStepper current: Milestone` |
 | Surface card | Label | `Card label?, aside?` |
+| (not in Figma yet) | Live map: add to Figma | `LiveMap label, car, line?` |
 | Instruction banner | Tone = Amber / Green / Coral | `Banner tone: "accent" \| "success" \| "danger"` |
 
 ## Layout
