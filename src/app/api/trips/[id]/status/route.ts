@@ -8,7 +8,7 @@ import { getDriverStep, getTripStatus, setDriverStep, setTripStatus } from "@/li
  *                                    { "driverStep": "on-the-way" } from the driver
  *
  * Both phones GET every 15 seconds. Only these two steps are stored: no
- * names, and never where the driver is.
+ * names. Live location has its own route, and only works if the driver turns it on.
  */
 
 type Context = { params: Promise<{ id: string }> };
