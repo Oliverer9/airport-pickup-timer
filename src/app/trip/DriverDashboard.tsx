@@ -16,7 +16,9 @@ import { meetingPlace, useDrive, useFlight, useNow, usePickupPoints, useSharedMi
 import { type LeaveInfo, currentMilestone, driverInstruction, flightBadge } from "@/lib/instructions";
 import { leaveAt, leavePhase } from "@/lib/leaveTime";
 import { MILESTONE_LABELS, type Trip, formatClock, pickupTime, tripToQuery, walkOutMinutes } from "@/lib/trip";
+import { useSimulatedDrive } from "@/lib/liveLocation/simulate";
 import { DriverAlerts } from "./DriverAlerts";
+import { DriverMapCard } from "./DriverMapCard";
 import { DriverStepCard } from "./DriverStepCard";
 import { FlightMessage } from "./FlightMessage";
 import { LeaveCard } from "./LeaveCard";
@@ -149,7 +151,7 @@ function FlightPanels({
   place: string;
 }) {
   const now = useNow();
-  const { milestone: tapped, driverStep, updateDriver, shareError } = useSharedMilestone(trip);
+  const { milestone: tapped, driverStep: tappedStep, updateDriver, shareError } = useSharedMilestone(trip);
 
   // Where the driver starts from. Kept in memory only, never in the URL (that is the passenger's link).
   const [start, setStart] = useState<{ lat: number; lon: number } | null>(null);
@@ -179,6 +181,8 @@ function FlightPanels({
 
   const arrival = new Date(bestArrivalTime(flight));
   const pickup = pickupTime(arrival.toISOString(), trip);
+  const simulated = useSimulatedDrive(pickup); // development only
+  const driverStep = simulated.active ? simulated.step : tappedStep;
   const milestone = currentMilestone(flight, tapped);
   const secondsLeft = now === null ? null : Math.max(0, (pickup.getTime() - now) / 1000);
 
@@ -212,7 +216,10 @@ function FlightPanels({
         }}
       />
 
-      <DriverStepCard step={driverStep} onChange={updateDriver} error={shareError} />
+      {/* A simulated drive changes the step by itself, so there is nothing to tap. */}
+      {simulated.active ? null : <DriverStepCard step={driverStep} onChange={updateDriver} error={shareError} />}
+
+      {driverStep === "on-the-way" || simulated.active ? <DriverMapCard tripId={trip.id} simulated={simulated} /> : null}
 
       {driverStep === "home" ? (
         <LeaveCard

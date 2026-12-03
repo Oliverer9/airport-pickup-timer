@@ -1,0 +1,61 @@
+.wrap {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.map {
+  height: 20rem;
+  max-height: 70svh; /* leaves room to scroll past it on a phone held sideways */
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.map[hidden] {
+  display: none;
+}
+
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.views [aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.map:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The map library's own text must be readable on our dark design. */
+/* stylelint-disable selector-pseudo-class-no-unknown -- CSS Modules needs :global for the library's classes */
+.map :global(.maplibregl-ctrl-group button) {
+  width: var(--target-min);
+  height: var(--target-min);
+}
+
+.map :global(.maplibregl-ctrl-attrib) {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.map :global(.maplibregl-ctrl-attrib a) {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+/* stylelint-enable selector-pseudo-class-no-unknown */
+.failed {
+  color: var(--color-text-muted);
+}
+
+@media (min-width: 48rem) {
+  .map {
+    height: 26rem;
+  }
+}
