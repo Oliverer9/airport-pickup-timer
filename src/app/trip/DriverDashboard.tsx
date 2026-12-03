@@ -41,16 +41,12 @@ export function DriverDashboard({ trip }: { trip: Trip }) {
     router.replace(`/trip?${tripToQuery({ ...trip, ...place })}`, { scroll: false });
   }
 
-  async function share() {
+  /** Copies the link. We don't open the phone's share menu, because it froze the page on a real phone. */
+  async function copyLink() {
     const url = `${window.location.origin}${passengerHref}`;
     try {
-      if (navigator.share) {
-        await navigator.share({ title: `Pickup for ${trip.flight}`, url });
-        setShareMessage("Link shared.");
-      } else {
-        await navigator.clipboard.writeText(url);
-        setShareMessage("Link copied. Send it to your passenger.");
-      }
+      await navigator.clipboard.writeText(url);
+      setShareMessage("Link copied. Paste it in a message to your passenger.");
     } catch {
       setShareMessage(`Copy this link and send it to your passenger: ${url}`);
     }
@@ -106,10 +102,10 @@ export function DriverDashboard({ trip }: { trip: Trip }) {
             <p className={styles.muted}>{trip.driver || "Add your name in Trip details"}</p>
             {trip.plate ? <p className={styles.plate}>{trip.plate}</p> : null}
           </div>
-          <Button onClick={share} fullWidth>
-            Share link
+          <Button onClick={copyLink} fullWidth>
+            Copy link
           </Button>
-          <p role="status" className={styles.caption}>
+          <p role="status" className={`${styles.caption} ${styles.shareMessage}`}>
             {shareMessage}
           </p>
         </Card>
