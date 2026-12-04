@@ -9,21 +9,92 @@
       body { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; font: 1rem/1.6 system-ui, sans-serif; overflow-wrap: anywhere; }
       h1, h2, h3 { line-height: 1.25; }
       li { margin-bottom: 0.5rem; }
-      .late { padding: 0.75rem 1rem; border-left: 4px solid; }
+      .late, .todo { padding: 0.75rem 1rem; border-left: 4px solid; }
+      .scroll { overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; min-width: 32rem; }
+      th, td { text-align: left; vertical-align: top; padding: 0.5rem; border-bottom: 1px solid; }
+      a { color: inherit; }
+      :focus-visible { outline: 3px solid; outline-offset: 2px; }
     </style>
   </head>
   <body>
     <main>
       <h1>AI report: Airport Pickup Iceland</h1>
-      <p>The team is still writing the rest of this report.</p>
+      <p>By Oliver, Yohan and Ingvar. Vefskólinn, Module 4, December 2026.</p>
+      <p class="late">An AI agent (Claude) drafted this report on 4 December from the daily notes, AGENTS.md and GitHub. The parts in [brackets] are for the team's own words.</p>
 
       <h2>Try it</h2>
-      <p><a href="https://airport-pickup-iceland.vercel.app">Open Airport Pickup Iceland</a></p>
+      <ul>
+        <li><a href="https://airport-pickup-iceland.vercel.app">Open Airport Pickup Iceland</a></li>
+        <li><a href="https://github.com/Oliverer9/airport-pickup-timer">See the code on GitHub</a></li>
+      </ul>
+
+      <h2>The problem</h2>
+      <p>A flight app tells you when a plane lands. It doesn't tell you when the passenger is outside. A driver who comes too early waits, and may pay for parking. A driver who comes too late leaves the passenger standing in the cold.</p>
+      <p>The app combines flight times, traffic, weather and walking time, and tells the driver when to leave. The passenger taps to say where they are.</p>
+      <p class="todo">[Team: what did real people tell you about this problem? Write only what really happened.]</p>
+
+      <h2>Decision log</h2>
+      <div class="scroll" tabindex="0" role="region" aria-label="Decision log">
+        <table>
+          <thead><tr><th scope="col">Date</th><th scope="col">Decision</th><th scope="col">Why</th></tr></thead>
+          <tbody>
+            <tr><td>27 Nov</td><td>One rule file for the agent, with checks on GitHub (<a href="https://github.com/Oliverer9/airport-pickup-timer/pull/1">#1</a>)</td><td>The agent follows the same rules for everyone.</td></tr>
+            <tr><td>1 Dec</td><td>Only live data on the public site (<a href="https://github.com/Oliverer9/airport-pickup-timer/pull/4">#4</a>)</td><td>Made-up flights could send a driver at the wrong time.</td></tr>
+            <tr><td>1 Dec</td><td>Keep shared data in Redis (<a href="https://github.com/Oliverer9/airport-pickup-timer/pull/4">#4</a>)</td><td>Each Vercel server has its own memory, so they couldn't share.</td></tr>
+            <tr><td>3 Dec</td><td>Use the airport's own flight feed (<a href="https://github.com/Oliverer9/airport-pickup-timer/pull/9">#9</a>)</td><td>Its times are the freshest. AviationStack is the backup.</td></tr>
+            <tr><td>3 Dec</td><td>The MCP server can only read (<a href="https://github.com/Oliverer9/airport-pickup-timer/pull/10">#10</a>)</td><td>An AI that asks the app can't change anything.</td></tr>
+            <tr><td>3 Dec</td><td>A small CMS for pickup points (<a href="https://github.com/Oliverer9/airport-pickup-timer/pull/12">#12</a>)</td><td>A company can change where to meet without changing code.</td></tr>
+            <tr><td>3 Dec</td><td>Add "I'm on my way" (<a href="https://github.com/Oliverer9/airport-pickup-timer/pull/13">#13</a>)</td><td>The app told people who were driving that they were late.</td></tr>
+            <tr><td>3 Dec</td><td>Share the driver's location only if they choose to (<a href="https://github.com/Oliverer9/airport-pickup-timer/pull/17">#17</a>)</td><td>Only the newest position is kept, for up to 2 minutes. This changed an earlier rule that said never to store where the driver is.</td></tr>
+            <tr><td>3 Dec</td><td>Copy the link instead of opening the share menu (<a href="https://github.com/Oliverer9/airport-pickup-timer/pull/18">#18</a>)</td><td>The page froze on a real iPhone.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="todo">[Team: add design decisions and what each of you decided.]</p>
+
+      <h2>What the AI got wrong</h2>
+      <ul>
+        <li><strong>Made-up flights.</strong> It used them when a key was missing. Found when Oliver asked to compare the project with the brief.</li>
+        <li><strong>Memory on one server.</strong> Cached flights would not work on Vercel. Found in the same check.</li>
+        <li><strong>Too wide for phones.</strong> The Setup page scrolled sideways. Found when Oliver asked if it was mobile friendly.</li>
+        <li><strong>Hard to read.</strong> Error text had too little contrast. Found by the accessibility test.</li>
+        <li><strong>Foreign flights.</strong> Numbers like EZY3315 were refused. Found when Oliver suspected a problem.</li>
+        <li><strong>An unsafe version.</strong> The project used a Next.js version with a security problem. Found when Vercel refused it.</li>
+        <li><strong>Invented doors.</strong> Pickup doors 1 to 5 came from a design example. They still show if there are no pickup points. The agent noticed this earlier but left them in until Oliver asked.</li>
+        <li><strong>Wrong message.</strong> It told people who were driving that they were late. Found when Oliver asked how the driver tells the app.</li>
+        <li><strong>Frozen page.</strong> "Share link" froze on an iPhone. Found when Oliver tried it.</li>
+      </ul>
+      <p>The daily notes have more examples. When a rule could stop a mistake, the team added it to <a href="https://github.com/Oliverer9/airport-pickup-timer/blob/main/AGENTS.md">AGENTS.md</a>.</p>
+
+      <h2>Code explanations</h2>
+      <ul>
+        <li><a href="code/oliver-leave-time.html">Oliver: when should the driver leave?</a></li>
+        <li>Yohan: [add page]</li>
+        <li>Ingvar: [add page]</li>
+      </ul>
+
+      <h2>How we used AI</h2>
+      <ul>
+        <li><strong>Code:</strong> Claude wrote a lot of it. Most code commits name it as co-author.</li>
+        <li><strong>Tests:</strong> Claude wrote tests. They run on GitHub for each pull request.</li>
+        <li><strong>Words:</strong> Claude drafted this report and helped with the presentation.</li>
+        <li><strong>People:</strong> Oliver asked questions, tried the app and found mistakes. [Yohan and Ingvar: add what you did.]</li>
+        <li><strong>Design:</strong> [Team: say where you used AI and where you did not.]</li>
+      </ul>
+      <h3>What we would do better</h3>
+      <ul>
+        <li>The plan was that a person reviews every pull request. Not all got a review.</li>
+        <li>Most of the code was added on 1 and 3 December. Smaller steps every day would be better.</li>
+        <li>Daily notes started late. Oliver's notes for 1 December were written on 3 December.</li>
+      </ul>
+      <p class="todo">[Team: what did you learn about working with AI?]</p>
 
       <h2>Daily notes</h2>
       <ul>
         <li><a href="notes/2026-12-01-oliver.html">1 December 2026, Oliver (written on 3 December)</a></li>
         <li><a href="notes/2026-12-03-oliver.html">3 December 2026, Oliver</a></li>
+        <li>Yohan and Ingvar: [add pages]</li>
       </ul>
     </main>
   </body>
