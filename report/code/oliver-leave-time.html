@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>When to leave · Oliver · Code explanation</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; font: 1rem/1.6 system-ui, sans-serif; overflow-wrap: anywhere; }
+      h1, h2, h3 { line-height: 1.25; }
+      li { margin-bottom: 0.5rem; }
+      .late, .todo { padding: 0.75rem 1rem; border-left: 4px solid; }
+      .box { padding: 1rem; border: 1px solid; border-radius: 0.5rem; }
+      label { display: block; margin-top: 0.75rem; }
+      input[type="range"], select, input[type="time"] { width: 100%; min-height: 44px; font: inherit; box-sizing: border-box; }
+      input[type="checkbox"] { width: 24px; height: 24px; vertical-align: middle; }
+      output { font-weight: bold; }
+      #answer { font-size: 1.5rem; font-weight: bold; margin: 1rem 0 0; }
+      pre { overflow-x: auto; padding: 0.75rem; border: 1px solid; border-radius: 0.5rem; overflow-wrap: normal; }
+      summary { min-height: 44px; cursor: pointer; padding: 0.5rem 0; box-sizing: border-box; }
+      a { color: inherit; }
+      :focus-visible { outline: 3px solid; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="../index.html">Back to the report</a></p>
+      <h1>When should the driver leave?</h1>
+      <p>Oliver's code explanation page. The code is in <code>src/lib/leaveTime.ts</code>, <code>src/lib/trip.ts</code> and <code>src/lib/weather/delay.ts</code>.</p>
+      <p class="late">An AI agent (Claude) wrote the code, built this page and wrote its text. The quotes are Oliver's own words, word for word.</p>
+
+      <h2>The idea</h2>
+      <p>The app starts at the pickup and counts backwards:</p>
+      <p><strong>leave time = pickup time − drive time − 5 minutes to park</strong></p>
+      <h3>In Oliver's words</h3>
+      <blockquote>It uses your location and a map api to calculate the time it takes to get to the airport, it takes weather and flight delays into consideration.</blockquote>
+
+      <h2>Try it</h2>
+      <p>Change the numbers. The page uses the same math as the app.</p>
+      <form class="box" id="form">
+        <label>Plane lands <input type="time" id="lands" value="17:15" required /></label>
+        <label>Drive without bad weather: <output id="driveOut">47</output> min <input type="range" id="drive" min="20" max="90" value="47" aria-label="Drive in minutes" /></label>
+        <label>Weather adds <output id="weatherOut">0%</output> <input type="range" id="weather" min="0" max="80" step="5" value="0" aria-label="Weather percent before the limit" /></label>
+        <label><input type="checkbox" id="intl" checked /> International flight (+15 min)</label>
+        <label><input type="checkbox" id="bags" checked /> Checked bags (+20 min)</label>
+        <ol id="steps"></ol>
+        <p id="answer" role="status"></p>
+      </form>
+
+      <h2>The code, piece by piece</h2>
+      <details>
+        <summary>1. When is the passenger outside?</summary>
+        <pre tabindex="0"><code>let minutes = 10;
+if (trip.passengerType === "international") minutes += 15;
+if (trip.luggage === "checked") minutes += 20;</code></pre>
+        <p>Everyone gets 10 minutes to walk out. International flights and checked bags add more. These numbers are the team's own estimates.</p>
+      </details>
+      <details>
+        <summary>2. How long is the drive?</summary>
+        <pre tabindex="0"><code>Math.ceil(driveMinutes * (1 + delay.extraPercent / 100))</code></pre>
+        <p>Mapbox gives the drive time with traffic. Bad weather adds up to 50%. <code>Math.ceil</code> rounds up, so the driver never gets too little time.</p>
+      </details>
+      <details>
+        <summary>3. When to leave</summary>
+        <pre tabindex="0"><code>new Date(pickup.getTime() - (driveMinutes + PARKING_MINUTES) * 60_000)</code></pre>
+        <p>The computer counts time in milliseconds. One minute is 60,000 milliseconds, so the minutes are multiplied by 60,000.</p>
+      </details>
+      <details>
+        <summary>4. What to tell the driver</summary>
+        <pre tabindex="0"><code>if (minutesLeft &gt; GET_READY_MINUTES) return "wait";
+if (minutesLeft &gt; 0) return "soon";
+if (minutesLeft &gt; -5) return "now";
+return "late";</code></pre>
+        <p>More than 10 minutes left is "wait". Then "soon", until the leave time. Then "now". From 5 minutes late it is "late".</p>
+      </details>
+      <h3>A tricky part: the order matters</h3>
+      <p class="late">The agent chose and wrote this part, because Oliver asked it to.</p>
+      <p>In piece 4, the computer reads from the top and stops at the first line that fits. With 30 minutes left, the first line fits, so the answer is "wait".</p>
+      <p>If the first two lines swapped places, 30 minutes left would give "soon", because 30 is also more than 0. The app would never say "wait".</p>
+      <p>The last lines use a negative number because the driver is past the leave time. 3 minutes late is −3. That is more than −5, so the answer is "now". 6 minutes late is −6, so the answer is "late".</p>
+
+      <h2>How we know it works</h2>
+      <p>One test says: pickup at 18:00 and a 47 minute drive means leave at 17:08. Another test makes the plane 45 minutes late and checks that the leave time also moves 45 minutes. The tests run on GitHub for each pull request.</p>
+
+      <h2>Where the AI was wrong</h2>
+      <ul>
+        <li>The app had no way for the driver to say they had left. It told people who were already driving that they were late. Found when Oliver asked how the driver tells the app. Fixed with the "I'm on my way" button.</li>
+        <li>The agent used made-up flights when a key was missing. A leave time from a made-up flight is useless. Found when Oliver pointed out that the app should use live data.</li>
+      </ul>
+      <h3>What this taught Oliver</h3>
+      <blockquote>That it is more often better to think a little longer about what you can add to your prompt to not have to redo segments or do a bunch of little addons afterwards.</blockquote>
+
+      <h2>What could still go wrong</h2>
+      <ul>
+        <li>The walk, parking and weather numbers are estimates, not measured.</li>
+        <li>The phone must get new flight and traffic data, or the time gets old.</li>
+      </ul>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const clock = (m) => { const t = ((m % 1440) + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
+      function update() {
+        if (!$("lands").value) return;
+        const [h, m] = $("lands").value.split(":").map(Number);
+        const extra = Math.min(Number($("weather").value), 50);
+        const walk = 10 + ($("intl").checked ? 15 : 0) + ($("bags").checked ? 20 : 0);
+        const base = Number($("drive").value);
+        const drive = Math.ceil(base * (1 + extra / 100));
+        const pickup = h * 60 + m + walk;
+        $("driveOut").textContent = base;
+        $("weatherOut").textContent = $("weather").value + "%" + (Number($("weather").value) > 50 ? " (the app stops at 50%)" : "");
+        $("steps").replaceChildren(...[
+          "Landing " + clock(h * 60 + m) + " + " + walk + " min to walk out = pickup " + clock(pickup),
+          base + " min drive + " + extra + "% for weather = " + drive + " min",
+          "Pickup " + clock(pickup) + " − " + drive + " min drive − 5 min to park",
+        ].map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
+        $("answer").textContent = "Leave at " + clock(pickup - drive - 5);
+      }
+      $("form").addEventListener("input", update);
+      $("form").addEventListener("submit", (event) => event.preventDefault());
+      update();
+    </script>
+  </body>
+</html>
